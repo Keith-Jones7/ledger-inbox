@@ -10,8 +10,6 @@
   interfaces; do not couple the core state machine to one provider.
 - Never add receipt images, email addresses, API keys, tokens or real financial
   records to fixtures, logs, docs or commits.
-- This repository and its public release mirror carry identical trees. Apply a
-  change to both and keep the commit messages aligned.
 
 ## Verification
 
