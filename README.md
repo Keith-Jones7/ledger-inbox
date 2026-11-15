@@ -56,8 +56,8 @@ that key returns 409; identical image content is deduplicated per tenant across
 channels. Supported inputs are decoded PNG, JPEG, WebP, HEIC, and AVIF; animated,
 damaged, oversized, and excessive-pixel images are rejected.
 
-The default `mock` adapter safely routes every image to review. This is a usable
-review-first workflow, not a model that pretends to recognize screenshots.
+The default `mock` adapter routes every image to manual review. Automatic
+recognition requires a vision adapter.
 
 ## Complete a review
 
