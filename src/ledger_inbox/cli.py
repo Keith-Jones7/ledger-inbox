@@ -50,7 +50,10 @@ def build_parser() -> argparse.ArgumentParser:
         if action in {"approve", "ignore", "retry"}:
             item.add_argument("--expected-version", type=int, required=True)
         if action == "list":
-            item.add_argument("--status", default="needs_review")
+            item.add_argument(
+                "--status",
+                help="exact status (default: needs_review and recognition_failed)",
+            )
         if action == "approve":
             item.add_argument("--entry-file", type=Path, required=True)
     backup = subparsers.add_parser(

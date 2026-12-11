@@ -164,7 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/v1/events", tags=["events"])
     def list_events(
-        status: str = "needs_review", tenant: dict = Depends(tenant_from_key)
+        status: str | None = None, tenant: dict = Depends(tenant_from_key)
     ) -> dict:
         return {"events": database.list_events(tenant["id"], status)}
 

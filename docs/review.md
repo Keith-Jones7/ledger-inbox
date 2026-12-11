@@ -7,6 +7,7 @@ store, and `--tenant-id` pins the selected tenant.
 
 ## API
 
+- `GET /v1/events` and `review list` show both pending reviews and failed recognition by default.
 - `GET /v1/events?status=needs_review` (also `recognition_failed`, `delivery_unknown`, etc.)
 - `GET /v1/events/{id}` returns the normalized entry, status, current `version`, and safe audit summaries.
 - `GET /v1/events/{id}/image` returns the verified original under the same authentication.
@@ -42,7 +43,7 @@ Invalid entry returns 422 and changes neither version nor entry. Approval stores
 before/after audit and makes the entry available to the worker; the API does not
 perform the write itself. New processing versions cannot reuse an old approval.
 
-Recognition failures are known to precede ledger dispatch and may be explicitly
+Recognition timeouts are automatically retried up to the configured total attempt limit. Other recognition errors go straight to review. All recognition failures precede ledger dispatch and may be explicitly
 retried after fixing the adapter. `delivery_unknown`, `delivery_failed`, active
 writes, and completed entries cannot be reopened through ordinary review.
 

@@ -6,6 +6,8 @@ import sqlite3
 import time
 from pathlib import Path
 
+import httpx
+
 from .adapters.ledgers import DefinitiveDeliveryError
 from .config import Settings
 from .database import Database, StateConflict
@@ -94,11 +96,18 @@ class Worker:
             entry = self.recognizer.recognize(context).validated(
                 **self.settings.validation
             )
-        except Exception:
-            self.database.fail_recognition(
-                event["id"], "recognizer_failed", lease_token=event["lease_token"]
+        except Exception as exc:
+            # Recognition has no ledger side effect. Only transport timeouts qualify
+            # for automatic retry, under the same ceiling as expired recognition.
+            timeout = isinstance(exc, (TimeoutError, httpx.TimeoutException))
+            status = self.database.fail_recognition(
+                event["id"],
+                "recognizer_timeout" if timeout else "recognizer_failed",
+                lease_token=event["lease_token"],
+                retry=timeout
+                and event["attempt_count"] < self.settings.max_recognition_attempts,
             )
-            return {"event_id": event["id"], "status": "recognition_failed"}
+            return {"event_id": event["id"], "status": status}
         audit = {
             "policy": policy_contract(self.settings.categories),
             **getattr(self.recognizer, "last_audit", {}),

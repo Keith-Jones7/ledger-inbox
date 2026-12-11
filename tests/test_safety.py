@@ -4,6 +4,7 @@ import sqlite3
 from dataclasses import replace
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -137,6 +138,62 @@ def test_repeated_expired_recognition_stops_at_attempt_budget(fixture):
         db.recover_expired()
     assert db.get_event(event_id)["status"] == "recognition_failed"
     assert db.claim_next_event() is None
+
+
+@pytest.mark.parametrize("error", [TimeoutError, httpx.ReadTimeout])
+def test_recognition_timeout_retries_once_then_delivers_once(fixture, tmp_path, error):
+    db, _, _, eid = fixture
+
+    class Once(Recognizer):
+        def recognize(self, context):
+            if self.calls == 0:
+                self.calls += 1
+                raise error("synthetic")
+            return super().recognize(context)
+
+    recognizer = Once()
+    worker = Worker(db, recognizer, DirectoryLedgerSink(tmp_path / "out"))
+    assert worker.run_once()["status"] == "queued"
+    assert db.get_event(eid).get("delivery") is None
+    assert worker.run_once()["status"] == "completed"
+    assert worker.run_once() is None
+    assert recognizer.calls == 2
+
+
+def test_timeout_exhaustion_visible_in_default_tenant_queue(fixture, tmp_path):
+    from ledger_inbox.cli import build_parser
+
+    db, tenant, _, eid = fixture
+
+    class Broken(Recognizer):
+        def recognize(self, context):
+            raise TimeoutError("synthetic")
+
+    settings = Settings(
+        database_path=db.path, data_dir=tmp_path, max_recognition_attempts=2
+    )
+    worker = Worker(db, Broken(), DirectoryLedgerSink(tmp_path / "out"), settings)
+    assert [worker.run_once()["status"] for _ in range(2)] == [
+        "queued",
+        "recognition_failed",
+    ]
+    assert worker.run_once() is None
+    assert db.get_event(eid).get("delivery") is None
+    db.create_tenant("other", "other-key")
+    client = TestClient(create_app(settings))
+
+    def listed(key, params=None):
+        response = client.get(
+            "/v1/events", params=params, headers={"X-Ledger-Inbox-Key": key}
+        )
+        assert response.status_code == 200
+        return [row["id"] for row in response.json()["events"]]
+
+    assert listed("fixture-key") == [eid]
+    assert listed("fixture-key", {"status": "needs_review"}) == []
+    assert listed("other-key") == []
+    args = build_parser().parse_args(["review", "list", "--tenant-id", tenant["id"]])
+    assert [row["id"] for row in db.list_events(args.tenant_id, args.status)] == [eid]
 
 
 def recognized(db, event_id):

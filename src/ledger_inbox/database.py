@@ -342,12 +342,16 @@ class Database:
         return event
 
     def list_events(
-        self, tenant_id: str, status: str = "needs_review", limit: int = 100
+        self, tenant_id: str, status: str | None = None, limit: int = 100
     ) -> list[dict]:
+        statuses = (
+            ("needs_review", "recognition_failed") if status is None else (status,)
+        )
+        placeholders = ",".join("?" for _ in statuses)
         with self.session() as connection:
             rows = connection.execute(
-                "SELECT id,status,version,created_at FROM ingest_events WHERE tenant_id=? AND status=? ORDER BY created_at LIMIT ?",
-                (tenant_id, status, min(max(limit, 1), 100)),
+                f"SELECT id,status,version,created_at FROM ingest_events WHERE tenant_id=? AND status IN ({placeholders}) ORDER BY created_at,id LIMIT ?",
+                (tenant_id, *statuses, min(max(limit, 1), 100)),
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -392,14 +396,18 @@ class Database:
                 ).fetchone()
             )
 
-    def fail_recognition(self, event_id: str, error: str, *, lease_token: str) -> None:
+    def fail_recognition(
+        self, event_id: str, error: str, *, lease_token: str, retry: bool = False
+    ) -> str:
+        status = "queued" if retry else "recognition_failed"
         with self.transaction(immediate=True) as connection:
             updated = connection.execute(
-                "UPDATE ingest_events SET status='recognition_failed',last_error=?,lease_token=NULL,lease_until=NULL,version=version+1,updated_at=? WHERE id=? AND status='processing' AND lease_token=? AND lease_until>?",
-                (error, utc_now(), event_id, lease_token, utc_now()),
+                "UPDATE ingest_events SET status=?,last_error=?,lease_token=NULL,lease_until=NULL,version=version+1,updated_at=? WHERE id=? AND status='processing' AND lease_token=? AND lease_until>?",
+                (status, error, utc_now(), event_id, lease_token, utc_now()),
             )
             if updated.rowcount != 1:
                 raise StateConflict("recognition claim expired")
+        return status
 
     def save_recognition(
         self,

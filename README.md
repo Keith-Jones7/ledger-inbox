@@ -176,7 +176,7 @@ supported variables into both services.
 | `LEDGER_INBOX_MAX_IMAGE_PIXELS` | `25000000` | decoded image limit |
 | `LEDGER_INBOX_MAX_EMAIL_BYTES` | `50331648` | total raw-message limit |
 | `LEDGER_INBOX_LEASE_SECONDS` | `600` | recognition/dispatch lease |
-| `LEDGER_INBOX_MAX_RECOGNITION_ATTEMPTS` | `3` | expired recognition attempt ceiling |
+| `LEDGER_INBOX_MAX_RECOGNITION_ATTEMPTS` | `3` | total recognition attempts for timeouts/expired leases |
 
 Amount must always be a positive integer in ISO 4217 minor units; currency and
 transaction type cannot be omitted or guessed. Payment timestamps need timezone
