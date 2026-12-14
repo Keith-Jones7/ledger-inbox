@@ -62,7 +62,7 @@ class OpenAICompatibleRecognizer:
                     "content": [
                         {
                             "type": "text",
-                            "text": "Extract the actual payment shown in this image. If timezone is not established, require review.",
+                            "text": "Extract the actual payment or investment receipt shown in this image. If timezone is not established, require review.",
                         },
                         {
                             "type": "image_url",
@@ -106,6 +106,7 @@ class OpenAICompatibleRecognizer:
                 shadow_model=self.settings.shadow_model, shadow_raw=raw
             )
             fields = (
+                "trade",
                 "amount_minor",
                 "currency",
                 "transaction_type",

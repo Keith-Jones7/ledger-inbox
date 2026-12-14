@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -12,6 +13,7 @@ from .adapters.ledgers import DefinitiveDeliveryError
 from .config import Settings
 from .database import Database, StateConflict
 from .domain import LedgerEntry, LedgerSink, RecognitionContext, Recognizer
+from .funds import suspicious
 from .policy import policy_contract
 
 
@@ -108,6 +110,17 @@ class Worker:
                 and event["attempt_count"] < self.settings.max_recognition_attempts,
             )
             return {"event_id": event["id"], "status": status}
+        holds = []
+        if suspicious(entry):
+            holds.append("investment_check")
+        if context.metadata.get("manual_review"):
+            holds.append("manual_review")
+        if holds:
+            entry = replace(
+                entry,
+                needs_review=True,
+                review_reasons=tuple(dict.fromkeys((*entry.review_reasons, *holds))),
+            )
         audit = {
             "policy": policy_contract(self.settings.categories),
             **getattr(self.recognizer, "last_audit", {}),

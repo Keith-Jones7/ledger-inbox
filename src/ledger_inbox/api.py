@@ -1,9 +1,19 @@
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
@@ -12,6 +22,7 @@ from .adapters.ledgers import load_ledger_sink
 from .adapters.recognizers import MockRecognizer
 from .config import Settings
 from .database import Database, StateConflict, public_event
+from .funds import export_csv, snapshot
 from .image_store import ImageStore
 from .ingestion import IngestionService
 from .limits import UploadLimitMiddleware
@@ -19,11 +30,13 @@ from .review import apply_review, review_contract
 from .security import verify_webhook_signature
 from .worker import Worker
 
+Month = Annotated[str | None, Query(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")]
+
 
 class ReviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: Annotated[StrictInt, Field(ge=1)]
-    action: Literal["approve", "ignore", "retry_recognition"]
+    action: Literal["approve", "ignore", "retry_recognition", "record_trade"]
     entry: dict | None = None
 
 
@@ -90,6 +103,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, "event not found")
         return event
 
+    @app.get("/", include_in_schema=False)
+    def mobile():
+        return Response(
+            Path(__file__).with_name("mobile.html").read_bytes(),
+            media_type="text/html",
+            headers={
+                "Content-Security-Policy": "default-src 'none'; img-src blob:; connect-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
+    @app.get("/mobile.js", include_in_schema=False)
+    def mobile_script():
+        return Response(
+            Path(__file__).with_name("mobile.js").read_bytes(),
+            media_type="text/javascript",
+        )
+
+    @app.get("/mobile.css", include_in_schema=False)
+    def mobile_style():
+        return Response(
+            Path(__file__).with_name("mobile.css").read_bytes(), media_type="text/css"
+        )
+
+    @app.get("/v1/funds.csv", tags=["events"])
+    def csv_download(tenant: dict = Depends(tenant_from_key), month: Month = None):
+        with database.session() as connection:
+            data = snapshot(connection, tenant["id"], month, all_rows=True)
+        return Response(
+            export_csv(data["recent"]),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="ledger.csv"'},
+        )
+
+    @app.get("/v1/funds", tags=["events"])
+    def funds(tenant: dict = Depends(tenant_from_key), month: Month = None) -> dict:
+        with database.session() as connection:
+            return snapshot(connection, tenant["id"], month)
+
     @app.get("/healthz", tags=["operations"])
     def health() -> dict:
         with database.session() as connection:
@@ -101,6 +153,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         image: Annotated[UploadFile, File()],
         tenant: dict = Depends(tenant_from_key),
         idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+        x_manual_review: Annotated[bool, Header()] = False,
         x_captured_at: Annotated[str | None, Header()] = None,
     ) -> dict:
         body = await image.read(config.max_image_bytes + 1)
@@ -112,6 +165,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 source_kind="https",
                 source_event_id=idempotency_key,
                 captured_at=x_captured_at,
+                metadata={"manual_review": True} if x_manual_review else {},
             ).to_dict()
         except StateConflict as exc:
             raise HTTPException(409, str(exc)) from None

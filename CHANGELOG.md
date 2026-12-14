@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — Alpha
+
+- Mobile screenshot upload and review, confirmed movements by currency, monthly
+  filtering (UTC+08:00), and authenticated CSV downloads.
+- Separately confirmed single CNY ETF and bank gold executions. Local journal
+  only; investment cash is not spending or income. Trades do not go to the
+  payment sink. Payment wire format and database schema version 2 are unchanged.
+- See [upgrade and limitations](docs/funds.md). Stop all old workers before
+  updating clients: older workers do not know the manual-review upload hint.
+
 ## 0.2.0 — 2026-10-09 (Alpha)
 
 Payment images can now complete a safe review-first workflow through the API or

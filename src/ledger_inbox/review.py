@@ -16,7 +16,11 @@ def apply_review(
     payload: dict | None,
 ) -> None:
     entry = None
-    if action == "approve":
+    if action == "record_trade":
+        if payload is None:
+            raise ValueError("trade fields required")
+        entry = payload
+    elif action == "approve":
         if payload is None:
             raise ValueError("approval requires the complete corrected entry")
         entry = LedgerEntry.from_dict(payload, human=True, **settings.validation)
@@ -30,7 +34,7 @@ def apply_review(
         version,
         action=action,
         actor=f"tenant:{tenant_id}",
-        entry=entry.to_dict() if entry else None,
+        entry=entry.to_dict() if isinstance(entry, LedgerEntry) else entry,
     )
 
 

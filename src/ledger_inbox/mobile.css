@@ -1,0 +1,19 @@
+:root{font:16px/1.55 system-ui,sans-serif;color:#163935;background:#f4f6ef;--teal:#006654;--edge:#d5e1d8}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}main{max-width:570px;margin:auto;padding:24px 20px 100px}
+header,.line,.row,.pair{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:42px;color:var(--teal);font-size:13px;letter-spacing:.1em;margin-bottom:28px}
+section,.card{background:white;border:1px solid var(--edge);border-radius:20px;padding:18px;margin-top:16px}
+#welcome{padding:26px}h1{font-size:2rem;letter-spacing:-.04em;line-height:1.25;margin-bottom:20px}h2{font-size:1.16rem;margin:28px 0 10px}
+p,small{color:#516963;display:block;font-size:.89rem}small{margin-top:8px}label{display:block;color:#415954;font-size:.9rem;margin-top:14px}
+input,select,button,.upload{display:block;width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;background:white;border:1px solid var(--edge);color:inherit}
+input,select{margin-top:5px}button,.upload{margin-top:16px;background:var(--teal);color:white;text-align:center;font-weight:600;border:none;cursor:pointer}
+button:disabled{opacity:.6}button.subtle{width:auto;background:transparent;color:var(--teal);padding:8px;font-size:15px}
+header button.subtle,section .line button.subtle,section h2{margin:0}
+.upload{position:relative;overflow:hidden}.upload input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pair label{flex:1;min-width:0}.check{display:flex;align-items:center;gap:.5rem}.check input{width:19px;height:19px;margin:0;accent-color:var(--teal);flex-shrink:0}
+.row{border-bottom:1px solid var(--edge);padding:12px 0;overflow-wrap:anywhere;text-align:left}
+.row b{font-variant-numeric:tabular-nums;text-align:right}button.row{margin-top:6px;background:white;color:var(--teal);padding:12px;font-size:.91rem}
+.card{font-variant-numeric:tabular-nums}.card strong{display:block;color:var(--teal);font-size:1.8rem;margin:6px 0;overflow-wrap:anywhere}
+img{display:block;margin:16px auto;max-width:100%;max-height:55vh;object-fit:contain}
+#error{margin-top:12px;color:#9a4325}#message:not(:empty){position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);background:#123932;color:white;width:max-content;max-width:90vw;padding:12px 18px;border-radius:16px;pointer-events:none}
+[hidden]{display:none!important}

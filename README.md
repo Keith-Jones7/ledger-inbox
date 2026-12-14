@@ -5,7 +5,15 @@ receipts through HTTPS, IMAP, or a signed email webhook; recognize them with a
 replaceable vision adapter, review uncertain entries, and deliver them to a
 replaceable ledger sink.
 
-**Version 0.2.0 — Alpha.** This release supplies a complete API/CLI review workflow,
+**Version 0.3.0 — Alpha.** [手机记账与投资回单 · 自托管指南](docs/funds.md)
+
+Open `/` on your trusted HTTPS host or loopback. The mobile page accepts one
+screenshot at a time, shows the original for review, separates everyday cash flow
+from ETF / bank gold trades and exports monthly CSV. Investment fills always need
+human confirmation and remain in the local journal, never the payment webhook.
+No broker connection or order placement. See [funds](docs/funds.md) for scope.
+
+This release supplies a complete API/CLI review workflow,
 strict payment validation, crash recovery, and operation-bound ledger confirmation.
 It is a single-host service for developers and self-hosters. See
 [CHANGELOG](CHANGELOG.md) and [upgrade/operations](docs/operations.md).
@@ -217,7 +225,7 @@ See [architecture](docs/architecture.md), [operations](docs/operations.md),
 ## 中文简介
 
 Ledger Inbox 是可扩展的截图记账服务：图片可以通过 HTTP 或邮件投递，识别模型、
-分类规则和最终账本都可替换。0.2.0 补齐了人工复核 API/CLI、严格金额/币种校验、
+分类规则和最终账本都可替换。0.3.0 新增手机网页、单笔投资回单、按月查看资金变动和导出 CSV。已有人工复核 API/CLI、严格金额/币种校验、
 任务中断恢复、邮件异常隔离，以及“写入结果不明时只对账、不重复写”的保护。
 
 默认 mock 模型会把图片交给人工确认；启用视觉模型后可另配独立影子模型。

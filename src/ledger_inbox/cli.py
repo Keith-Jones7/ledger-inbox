@@ -42,19 +42,27 @@ def build_parser() -> argparse.ArgumentParser:
         "review", help="inspect, correct and resolve tenant events"
     )
     actions = review.add_subparsers(dest="action", required=True)
-    for action in ("list", "export", "approve", "ignore", "retry", "reconcile"):
+    for action in (
+        "list",
+        "export",
+        "approve",
+        "record_trade",
+        "ignore",
+        "retry",
+        "reconcile",
+    ):
         item = actions.add_parser(action)
         item.add_argument("--tenant-id", required=True)
         if action != "list":
             item.add_argument("event_id")
-        if action in {"approve", "ignore", "retry"}:
+        if action in {"approve", "record_trade", "ignore", "retry"}:
             item.add_argument("--expected-version", type=int, required=True)
         if action == "list":
             item.add_argument(
                 "--status",
                 help="exact status (default: needs_review and recognition_failed)",
             )
-        if action == "approve":
+        if action in ("approve", "record_trade"):
             item.add_argument("--entry-file", type=Path, required=True)
     backup = subparsers.add_parser(
         "backup", help="create a consistent SQLite backup; archive images separately"
@@ -144,7 +152,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 payload = (
                     json.loads(args.entry_file.read_text())
-                    if args.action == "approve"
+                    if args.action in ("approve", "record_trade")
                     else None
                 )
                 apply_review(

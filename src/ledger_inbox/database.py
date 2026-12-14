@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -11,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .funds import reject_duplicate, validate_trade
 from .security import hash_api_key
 
 
@@ -549,7 +551,7 @@ class Database:
         actor: str,
         entry: dict | None = None,
     ) -> None:
-        if action not in {"approve", "ignore", "retry_recognition"}:
+        if action not in {"approve", "ignore", "retry_recognition", "record_trade"}:
             raise ValueError("invalid review action")
         with self.transaction(immediate=True) as connection:
             row = connection.execute(
@@ -576,16 +578,28 @@ class Database:
             before_json = before["entry_json"] if before else "{}"
             status = {
                 "approve": "recognized",
+                "record_trade": "trade_recorded",
                 "ignore": "ignored",
                 "retry_recognition": "queued",
             }[action]
-            if action == "approve":
+            if action == "record_trade":
+                entry = validate_trade(entry or {})
+                try:
+                    digest = hashlib.sha256(
+                        Path(row["image_path"]).read_bytes()
+                    ).hexdigest()
+                except OSError:
+                    raise StateConflict("original image unavailable") from None
+                if digest != row["content_sha256"]:
+                    raise StateConflict("original image integrity failure")
+                reject_duplicate(connection, tenant_id, entry)
+            if action in {"approve", "record_trade"}:
                 if entry is None:
                     raise ValueError("approval requires a validated entry")
                 connection.execute(
                     """INSERT INTO recognition_results(event_id,recognizer,entry_json,status,created_at)
-                    VALUES(?,'human',?,'recognized',?) ON CONFLICT(event_id) DO UPDATE SET entry_json=excluded.entry_json,status='recognized' """,
-                    (event_id, _json(entry), utc_now()),
+                    VALUES(?,'human',?,?,?) ON CONFLICT(event_id) DO UPDATE SET entry_json=excluded.entry_json,status=excluded.status """,
+                    (event_id, _json(entry), status, utc_now()),
                 )
             elif before and action == "ignore":
                 connection.execute(

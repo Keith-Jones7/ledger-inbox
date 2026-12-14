@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的账本 · Ledger Inbox</title>
+<link rel="stylesheet" href="/mobile.css"><script defer src="/mobile.js"></script></head>
+<body><main>
+<header><b>▥　LEDGER INBOX</b><button hidden id="exit" class="subtle">退出</button></header>
+<section id="welcome">
+<h1>一张截图，<br>分清消费与投资。</h1>
+<p>上传付款或成交截图，核对后再记账。买入资产不算日常开销。</p>
+<label>账本密钥<input autocomplete="off" type="password" id="key" placeholder="粘贴自托管服务生成的密钥"></label>
+<button id="enter">打开账本</button>
+<small>仅连接你正在访问的服务。只在可信设备和站点输入密钥，刷新后需重新登录。</small>
+</section>
+<div id="desk" hidden>
+<h1>我的账本</h1>
+<label class="upload">＋　上传一张截图<input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/avif"></label>
+<label class="check"><input id="manual" type="checkbox" checked>所有新截图都由我确认</label>
+<small>关闭后，高置信度的日常收支可自动记账。投资回单请保持勾选。</small>
+<div class="line"><h2>待核对</h2><button class="subtle" id="refresh">刷新</button></div>
+<div id="tasks"></div>
+<section id="editor" hidden>
+<div class="line"><h2>核对原图</h2><button id="close" class="subtle">收起</button></div>
+<img id="preview" alt="原始截图">
+<p id="reason"></p>
+<label>记到哪里<select id="kind"><option value="">请选择</option><option value="expense">日常支出</option><option value="income">收入</option><option value="refund">退款</option><option value="transfer">内部转账</option><option value="investment">投资成交</option></select></label>
+<div class="pair"><label>金额（主币单位）<input id="amount" inputmode="decimal" placeholder="如 12.80"></label>
+<label>币种<input id="currency" placeholder="CNY" maxlength="3"></label></div>
+<label>交易时间（北京时间）<input id="at" placeholder="YYYY-MM-DD HH:MM:SS"></label>
+<label>账户别名<input id="account" placeholder="用固定别名，不填银行卡号"></label>
+<div id="ordinary">
+<div class="pair"><label>商户<input id="merchant"></label><label>分类<input id="category" list="allowed"></label></div>
+<datalist id="allowed"></datalist>
+<label>备注<input id="note"></label>
+</div>
+<div id="investment" hidden>
+<p>仅限人民币单笔成交。金额填不含手续费的成交额。相同账户请一直用同一别名。</p>
+<div class="pair"><label>标的<select id="type"><option value="etf">境内 ETF</option><option value="gold">黄金（克）</option></select></label>
+<label>方向<select id="side"><option value="">请选择</option><option value="buy">买入</option><option value="sell">卖出</option></select></label></div>
+<label id="codebox">ETF 代码<input id="symbol" placeholder="六位代码"></label>
+<div class="pair"><label>数量（份或克）<input id="quantity" inputmode="decimal"></label><label>单价（元）<input id="price" inputmode="decimal"></label></div>
+<label>成交编号<input id="execution" placeholder="不是委托编号"></label>
+<label>手续费（元）<input id="fee" inputmode="decimal" placeholder="未列明留空，暂不计费"></label>
+<label class="check"><input id="executed" type="checkbox">已核对：这是单笔实际成交，不是委托或汇总</label>
+</div>
+<p id="error" role="alert"></p>
+<button id="save">确认记账</button>
+<div class="line"><button id="retry" class="subtle">重新识别</button><button id="ignore" class="subtle">忽略这张图</button></div>
+</section>
+<div class="line"><h2>资金变动</h2><button id="csv" class="subtle">导出表格</button></div>
+<div class="line"><label>月份（北京时间）<input type="month" id="month"></label><button class="subtle" id="all">全部月份</button></div>
+<small>仅统计所选期间已确认的记录，按原币汇总。不是账户余额、持仓市值或投资收益。</small>
+<div id="totals"></div>
+<h2>持仓增减</h2><div id="positions"></div>
+<h2>最近记账</h2><div id="recent"></div>
+</div>
+<div id="message" role="status"></div>
+</main></body></html>

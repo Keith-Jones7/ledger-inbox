@@ -7,7 +7,9 @@ from typing import Any, Literal, Protocol
 
 from iso4217 import Currency
 
-TransactionType = Literal["expense", "income", "refund", "transfer", "unknown"]
+TransactionType = Literal[
+    "expense", "income", "refund", "transfer", "investment", "unknown"
+]
 
 
 def valid_timestamp(value: Any) -> bool:
@@ -44,9 +46,14 @@ class LedgerEntry:
     confidence: float | None = None
     needs_review: bool = False
     review_reasons: tuple[str, ...] = ()
+    trade: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
+        if self.trade is None:
+            payload.pop(
+                "trade"
+            )  # keep ordinary delivery and reconciliation payloads identical
         payload["review_reasons"] = list(self.review_reasons)
         return payload
 
@@ -75,7 +82,11 @@ class LedgerEntry:
         ):
             confidence = None
             invalid.append("invalid_confidence")
+        trade = payload.get("trade")
+        if trade is not None and not isinstance(trade, dict):
+            raise ValueError("trade must be an object")
         return cls(
+            trade=trade,
             transaction_type=_optional_text(payload.get("transaction_type"))
             or "unknown",
             amount_minor=amount,
@@ -99,6 +110,12 @@ class LedgerEntry:
         human: bool = False,
     ) -> LedgerEntry:
         reasons = list(self.review_reasons)
+        if self.transaction_type == "investment" or self.trade is not None:
+            return replace(
+                self,
+                needs_review=True,
+                review_reasons=tuple(dict.fromkeys([*reasons, "confirm_trade"])),
+            )
         if self.transaction_type not in {"expense", "income", "refund", "transfer"}:
             reasons.append("unknown_transaction_type")
         if type(self.amount_minor) is not int or not 0 < self.amount_minor <= 2**63 - 1:
