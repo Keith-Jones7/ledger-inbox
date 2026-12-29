@@ -17,6 +17,13 @@ from .funds import suspicious
 from .policy import policy_contract
 
 
+def _frozen_entry(payload_json: str) -> LedgerEntry:
+    """Dispatch and reconciliation must decode the same immutable approved entry."""
+    payload = json.loads(payload_json)
+    payload["review_reasons"] = tuple(payload.get("review_reasons", []))
+    return LedgerEntry(**payload)
+
+
 class Worker:
     def __init__(
         self,
@@ -38,21 +45,13 @@ class Worker:
         )
         if operation is None:
             return None
-        # Frozen payload is the exact approved object; re-validation must not mutate it.
-        entry = LedgerEntry(
-            **{
-                **json.loads(operation["payload_json"]),
-                "review_reasons": tuple(
-                    json.loads(operation["payload_json"]).get("review_reasons", [])
-                ),
-            }
-        )
+        entry = _frozen_entry(operation["payload_json"])
         try:
             reference = self.ledger_sink.deliver(
                 entry, event_id=operation["event_id"], operation_id=operation["id"]
             )
-            if not isinstance(reference, str) or not reference:
-                state, error = "unknown", "ledger_confirmation_missing"
+            if not isinstance(reference, str) or not reference.strip():
+                state, reference, error = "unknown", None, "ledger_confirmation_missing"
             else:
                 state, error = "confirmed", None
         except DefinitiveDeliveryError:
@@ -152,17 +151,14 @@ class Worker:
             return {"event_id": event_id, "status": event["status"]}
         if not hasattr(self.ledger_sink, "reconcile"):
             raise StateConflict("sink has no read-only reconciliation adapter")
-        payload = json.loads(operation["payload_json"])
-        entry = LedgerEntry(
-            **{**payload, "review_reasons": tuple(payload.get("review_reasons", []))}
-        )
+        entry = _frozen_entry(operation["payload_json"])
         try:
             reference = self.ledger_sink.reconcile(
                 entry, event_id=event_id, operation_id=operation["id"]
             )
         except Exception:
             reference = None
-        if isinstance(reference, str) and reference:
+        if isinstance(reference, str) and reference.strip():
             self.database.confirm_reconciliation(event_id, operation["id"], reference)
         return {
             "event_id": event_id,

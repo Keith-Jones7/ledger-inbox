@@ -27,7 +27,7 @@ abuse filtering. Email headers and image text are untrusted input.
 No adapter should automatically retry a ledger write whose outcome is unknown.
 Reconcile the operation ID against the destination first.
 
-## 0.2 boundaries
+## Application boundaries
 
 Application controls include authenticated tenant-scoped image/review routes,
 strict payment fields, bounded ingress streams, decoded-image limits, private

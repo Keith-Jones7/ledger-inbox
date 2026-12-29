@@ -41,6 +41,7 @@ def test_nonconfirming_http_responses_remain_unknown(monkeypatch, status):
         {"payload_sha256": "wrong"},
         {"state": "accepted"},
         {"external_ref": None},
+        {"external_ref": "  "},
     ],
 )
 def test_ledger_confirmation_binds_exact_operation_and_payload(monkeypatch, changed):
@@ -58,6 +59,19 @@ def test_ledger_confirmation_binds_exact_operation_and_payload(monkeypatch, chan
         WebhookLedgerSink("https://fixture.example/ledger").deliver(
             ENTRY, event_id="event", operation_id="op"
         )
+
+
+@pytest.mark.parametrize(
+    "status_url",
+    ["https://fixture.example/write", "https://FIXTURE.example:443/./write#status"],
+)
+def test_reconciliation_never_posts_to_the_write_endpoint(monkeypatch, status_url):
+    def unexpected_post(*args, **kwargs):
+        pytest.fail("a query cannot go to the write endpoint")
+
+    monkeypatch.setattr(httpx, "post", unexpected_post)
+    sink = WebhookLedgerSink("https://fixture.example/write", status_url=status_url)
+    assert sink.reconcile(ENTRY, event_id="event", operation_id="op") is None
 
 
 def test_ledger_delivery_and_read_only_reconciliation(monkeypatch):

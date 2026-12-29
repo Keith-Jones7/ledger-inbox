@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from dataclasses import replace
 from pathlib import Path
@@ -304,6 +305,25 @@ def test_inflight_crash_becomes_unknown_and_never_dispatches(fixture, tmp_path):
     )
 
 
+def test_blank_custom_sink_reference_is_not_proof(fixture):
+    db, tenant, _, event_id = fixture
+
+    class BlankSink:
+        name = "blank"
+
+        def deliver(self, entry, *, event_id, operation_id):
+            return " "
+
+        def reconcile(self, entry, *, event_id, operation_id):
+            return " "
+
+    worker = Worker(db, Recognizer(), BlankSink())
+    assert worker.run_once()["status"] == "delivery_unknown"
+    assert worker.reconcile(event_id, tenant["id"])["status"] == "delivery_unknown"
+    assert db.get_event(event_id, tenant["id"])["delivery"]["external_ref"] is None
+    assert worker.run_once() is None
+
+
 def test_late_directory_confirmation_is_reconciled_without_replay(fixture, tmp_path):
     db, tenant, _, event_id = fixture
 
@@ -337,6 +357,19 @@ def test_conflicting_directory_file_cannot_be_confirmed(fixture, tmp_path):
     (out / f"{op_id}.json").write_text("{}")
     worker = Worker(db, Recognizer(), DirectoryLedgerSink(out))
     assert worker.reconcile(event_id, tenant["id"])["status"] == "delivery_unknown"
+
+
+@pytest.mark.parametrize("wrong_amount", [True, 1.0])
+def test_directory_receipt_requires_integer_minor_units(tmp_path, wrong_amount):
+    sink = DirectoryLedgerSink(tmp_path / "out")
+    entry = replace(ENTRY, amount_minor=1)
+    ids = {"event_id": "fixture", "operation_id": "operation"}
+    receipt = Path(sink.deliver(entry, **ids))
+    body = json.loads(receipt.read_bytes())
+    body["entry"]["amount_minor"] = wrong_amount
+    receipt.write_text(json.dumps(body))
+    with pytest.raises(UnknownDeliveryError):
+        sink.reconcile(entry, **ids)
 
 
 def test_directory_sink_never_overwrites_conflicting_operations(tmp_path):

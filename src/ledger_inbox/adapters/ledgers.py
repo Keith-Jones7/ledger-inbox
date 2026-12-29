@@ -32,15 +32,18 @@ def operation_payload(entry: LedgerEntry, event_id: str, operation_id: str) -> d
     }
 
 
-def payload_hash(payload: dict) -> str:
-    body = json.dumps(
+def _wire_bytes(payload: dict) -> bytes:
+    return json.dumps(
         payload,
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
         allow_nan=False,
     ).encode()
-    return hashlib.sha256(body).hexdigest()
+
+
+def payload_hash(payload: dict) -> str:
+    return hashlib.sha256(_wire_bytes(payload)).hexdigest()
 
 
 class DirectoryLedgerSink:
@@ -83,9 +86,9 @@ class DirectoryLedgerSink:
         destination = self.root / f"{operation_id}.json"
         if not destination.is_file():
             return None
-        if json.loads(destination.read_bytes()) != operation_payload(
-            entry, event_id, operation_id
-        ):
+        # Python equality conflates True, 1 and 1.0. Compare typed JSON.
+        expected = operation_payload(entry, event_id, operation_id)
+        if _wire_bytes(json.loads(destination.read_bytes())) != _wire_bytes(expected):
             raise UnknownDeliveryError("operation_payload_conflict")
         return str(destination)
 
@@ -126,19 +129,15 @@ class WebhookLedgerSink:
             return None
         return (
             reference
-            if isinstance(reference, str) and 0 < len(reference) <= 1024
+            if isinstance(reference, str)
+            and reference.strip()
+            and len(reference) <= 1024
             else None
         )
 
     def deliver(self, entry: LedgerEntry, *, event_id: str, operation_id: str) -> str:
         payload = operation_payload(entry, event_id, operation_id)
-        body = json.dumps(
-            payload,
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
-            allow_nan=False,
-        ).encode()
+        body = _wire_bytes(payload)
         try:
             response = httpx.post(
                 self.url,
@@ -160,9 +159,12 @@ class WebhookLedgerSink:
     ) -> str | None:
         if not self.status_url:
             return None
-        # Query-only endpoint. This is deliberately separate from the write URL.
-        query = {"operation_id": operation_id}
-        body = json.dumps(query, sort_keys=True, separators=(",", ":")).encode()
+        # Fragments do not reach the server. Compare the normalized HTTP targets
+        # before sending any request, even with a misconfigured status URL.
+        target = httpx.URL(self.status_url).copy_with(fragment=None)
+        if target == httpx.URL(self.url).copy_with(fragment=None):
+            return None
+        body = _wire_bytes({"operation_id": operation_id})
         response = httpx.post(
             self.status_url,
             content=body,

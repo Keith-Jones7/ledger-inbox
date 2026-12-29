@@ -27,6 +27,7 @@ queued -> processing -> needs_review -> human approve -> recognized
                     -> recognition_failed -> explicit retry -> queued
                     -> recognized
 needs_review / recognition_failed -> human ignore -> ignored
+needs_review / recognition_failed -> human record_trade -> trade_recorded
 recognized -> pending operation -> inflight -> completed
                                         -> delivery_unknown
                                         -> delivery_failed
@@ -49,6 +50,10 @@ This is a correctness guard, not an empirical guarantee about model accuracy.
 Human review validates a complete corrected entry and uses version/status checks
 under BEGIN IMMEDIATE. Before/after audit and state changes commit together.
 Completed/ambiguous operations cannot be reopened by a stale category/action.
+
+The [investment journal](funds.md) accepts only human-confirmed fills.
+`trade_recorded` is terminal and never creates a delivery operation. Reports
+include those local trades alongside confirmed payments in separate totals.
 
 ## Delivery
 
@@ -85,6 +90,6 @@ custom destination routing is an adapter responsibility. This is not a hosted
 multi-account accounting platform. Queue images are not automatically deleted;
 retention and encrypted backups remain operator policy.
 
-0.2 deliberately does not bundle Apple OCR, personal merchant-learning rules, FX
+The service does not bundle Apple OCR, personal merchant-learning rules, FX
 conversion, MoneyThings or Hermes. These can be optional adapters; the core remains
 portable and retains original-currency entries.

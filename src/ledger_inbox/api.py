@@ -228,8 +228,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/v1/events/{event_id}/image", tags=["review"])
     def get_image(event_id: str, tenant: dict = Depends(tenant_from_key)) -> Response:
-        from pathlib import Path
-
         event = tenant_event(event_id, tenant)
         try:
             body = Path(event["image_path"]).read_bytes()

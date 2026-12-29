@@ -1,16 +1,19 @@
 # Operations, upgrade and acceptance
 
-## Upgrade from 0.1
+## Upgrade to 0.3 from 0.1 or 0.2
 
 1. Stop API, worker and IMAP processes. Do not mix old/new workers during migration.
 2. Back up the local SQLite store consistently and archive its immutable images
    and directory ledger, plus secret configuration separately outside Git.
-3. Install 0.2 with `uv sync --locked --extra dev` or rebuild the Docker image.
-4. `ledger-inbox init` applies additive schema migration under one transaction.
-   Existing event IDs, image hashes, operation IDs and confirmations remain intact.
-   Old undelivered recognized entries require fresh review under the stricter policy.
-5. Upgrade webhook receivers to the operation/payload-bound receipt before enabling
-   writes. Old inflight operations expire into unknown and need reconciliation.
+3. Install 0.3 with `uv sync --locked --extra dev` or rebuild the Docker image.
+4. Run `ledger-inbox init`. Version 0.2 already uses schema 2. For 0.1, this
+   applies an additive migration in one transaction. Existing event IDs, image
+   hashes, operation IDs and confirmations remain intact. Recognized 0.1 entries
+   without delivery operations return to review. Expired inflight writes need
+   reconciliation. Upgrade 0.1 webhook receivers to operation-bound receipts.
+5. Check that vision adapters accept the nullable `trade` field. Older workers
+   ignore the manual review upload hint. Upgrade every process before restarting.
+   [Investment confirmations](funds.md) stay in SQLite and bypass payment sinks.
 6. Start API/worker/poller, inspect needs_review/recognition_failed/delivery_unknown,
    and exercise one authorized real input in your environment.
 
@@ -75,7 +78,7 @@ used by this acceptance flow are synthetic; no personal financial data is requir
 
 ## Release boundary
 
-0.2 remains Alpha. A deployer must independently validate their model, mailbox
+0.3 remains Alpha. A deployer must independently validate their model, mailbox
 provider, TLS/proxy and real target ledger, including one unique final operation
 and correct money/direction/time. Merchant learning, deterministic FX and
 MoneyThings/Hermes integrations are optional adapter work, not capabilities claimed

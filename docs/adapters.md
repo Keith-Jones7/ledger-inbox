@@ -41,7 +41,7 @@ primary model output. Calls run sequentially. Local Ollama compatibility uses
 ## Ledger sink
 
 Implement `name` and `deliver(entry, *, event_id, operation_id) -> str`. Return a
-nonempty durable external reference only after confirmed delivery. The worker
+nonblank durable external reference only after confirmed delivery. The worker
 persists the immutable entry and stable ID before any call.
 
 Raise `DefinitiveDeliveryError` only when the protocol proves no entry was created.
@@ -61,7 +61,10 @@ The write endpoint receives UTF-8 canonical JSON:
 {"entry": {"amount_minor": 1299}, "event_id": "EVENT_UUID", "operation_id": "OPERATION_UUID"}
 ```
 
-The actual `entry` contains every LedgerEntry field. Headers:
+Payments keep the 0.2 wire format. A null `trade` field is omitted. Confirmed
+investment fills stay in the local journal and never reach this endpoint.
+
+### Request headers
 
 ```text
 Content-Type: application/json
@@ -89,7 +92,10 @@ separators=(",", ":"), allow_nan=False).encode("utf-8")`; helpers are
 remain unknown. An HTTP failure does not prove rollback. Configure a **separate
 query-only** `LEDGER_INBOX_LEDGER_STATUS_URL` to receive signed POST
 `{"operation_id":"OPERATION_UUID"}` and return the same receipt after checking
-its stored payload. No confirmation means the operation stays unknown.
+its stored payload. An empty or whitespace-only reference leaves the operation
+unknown. The adapter skips a status request if its normalized HTTP target matches
+the write target. Keep the two routes distinct on the server and reverse proxy
+as well.
 
 This protocol is stricter than 0.1's status-code-only success contract; upgrade
 the receiver before enabling the new worker. Do not send pending writes to a new

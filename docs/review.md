@@ -37,6 +37,9 @@ invalid money, currency, type, dates or category rules still block approval.
 Refund is a separate type; amounts remain positive. A confidence score is optional
 for explicit human review.
 
+Use [`record_trade`](funds.md) to confirm a single investment execution in the
+local journal. The ordinary `approve` action cannot deliver an investment.
+
 Every transition checks event status/version and the absence of an existing
 operation inside one SQLite transaction. A repeated/stale action returns 409.
 Invalid entry returns 422 and changes neither version nor entry. Approval stores
