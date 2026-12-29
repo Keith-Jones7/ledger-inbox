@@ -582,8 +582,11 @@ class Database:
                 "ignore": "ignored",
                 "retry_recognition": "queued",
             }[action]
-            if action == "record_trade":
-                entry = validate_trade(entry or {})
+            if action in {"approve", "record_trade"}:
+                if entry is None:
+                    raise ValueError("approval requires a validated entry")
+                if action == "record_trade":
+                    entry = validate_trade(entry)
                 try:
                     digest = hashlib.sha256(
                         Path(row["image_path"]).read_bytes()
@@ -592,10 +595,8 @@ class Database:
                     raise StateConflict("original image unavailable") from None
                 if digest != row["content_sha256"]:
                     raise StateConflict("original image integrity failure")
-                reject_duplicate(connection, tenant_id, entry)
-            if action in {"approve", "record_trade"}:
-                if entry is None:
-                    raise ValueError("approval requires a validated entry")
+                if action == "record_trade":
+                    reject_duplicate(connection, tenant_id, entry)
                 connection.execute(
                     """INSERT INTO recognition_results(event_id,recognizer,entry_json,status,created_at)
                     VALUES(?,'human',?,?,?) ON CONFLICT(event_id) DO UPDATE SET entry_json=excluded.entry_json,status=excluded.status """,

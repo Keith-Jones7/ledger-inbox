@@ -419,6 +419,36 @@ def test_api_review_closes_default_mock_flow_and_rejects_replay(fixture, tmp_pat
     )
 
 
+@pytest.mark.parametrize("missing", [False, True])
+def test_payment_approval_rechecks_original_before_dispatch(fixture, tmp_path, missing):
+    db, _, _, event_id = fixture
+    worker = Worker(
+        db,
+        Recognizer(replace(ENTRY, needs_review=True)),
+        DirectoryLedgerSink(tmp_path / "out"),
+    )
+    worker.run_once()
+    client = TestClient(create_app(Settings(data_dir=tmp_path, database_path=db.path)))
+    before = db.get_event(event_id)
+    image = Path(before["image_path"])
+    if missing:
+        image.unlink()
+    else:
+        image.write_bytes(image_bytes("yellow"))
+    response = client.post(
+        f"/v1/events/{event_id}/review",
+        headers={"X-Ledger-Inbox-Key": "fixture-key"},
+        json={
+            "expected_version": before["version"],
+            "action": "approve",
+            "entry": ENTRY.to_dict(),
+        },
+    )
+    assert response.status_code == 409
+    assert db.get_event(event_id) == before
+    assert worker.run_once() is None
+
+
 def test_api_invalid_approval_is_atomic(fixture, tmp_path):
     db, _, _, event_id = fixture
     Worker(

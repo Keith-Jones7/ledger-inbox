@@ -41,7 +41,9 @@ Use [`record_trade`](funds.md) to confirm a single investment execution in the
 local journal. The ordinary `approve` action cannot deliver an investment.
 
 Every transition checks event status/version and the absence of an existing
-operation inside one SQLite transaction. A repeated/stale action returns 409.
+operation inside one SQLite transaction. Both payment and trade approval recheck
+the original image against its ingestion hash. A missing or changed image, or a
+stale/repeated action, returns 409 and leaves the existing review untouched.
 Invalid entry returns 422 and changes neither version nor entry. Approval stores
 before/after audit and makes the entry available to the worker; the API does not
 perform the write itself. New processing versions cannot reuse an old approval.
