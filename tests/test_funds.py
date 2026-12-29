@@ -224,6 +224,35 @@ def test_adapter_recognizes_trade_and_manual_hold(monkeypatch, setup):
     assert upload(client, worker, "red", True)["status"] == "needs_review"
 
 
+@pytest.mark.parametrize(
+    "shadow_fields",
+    [{"note": "理财申购"}, {"merchant": "证券"}, {"account": "积存金"}],
+)
+def test_investment_clue_only_in_shadow_stops_payment(
+    setup, tmp_path, monkeypatch, shadow_fields
+):
+    client, worker = setup
+    worker.recognizer = OpenAICompatibleRecognizer(
+        Settings(data_dir=tmp_path, shadow_model="verifier")
+    )
+    replies = iter(
+        [PAYMENT, {**PAYMENT, **shadow_fields}, PAYMENT, {**PAYMENT, "note": "lunch"}]
+    )
+
+    def extract(context, model):
+        payload = next(replies)
+        return LedgerEntry.from_dict(payload), json.dumps(payload)
+
+    monkeypatch.setattr(worker.recognizer, "_extract", extract)
+    event = upload(client, worker)
+    assert event["status"] == "needs_review"
+    assert "investment_check" in event["recognition"]["entry"]["review_reasons"]
+    assert "delivery" not in event
+    assert worker.run_once() is None
+    assert not (tmp_path / "sink").exists()
+    assert upload(client, worker, "red")["status"] == "completed"
+
+
 def test_wealth_misclassified_as_spending_is_held(setup):
     client, worker = setup
     worker.recognizer.recognize = lambda _: LedgerEntry.from_dict(

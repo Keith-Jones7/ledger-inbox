@@ -10,6 +10,7 @@ import httpx
 
 from ..config import Settings, use_environment_proxy
 from ..domain import LedgerEntry, RecognitionContext, Recognizer
+from ..funds import suspicious
 from ..image_store import model_image
 from ..policy import policy_contract, prompt
 
@@ -118,6 +119,10 @@ class OpenAICompatibleRecognizer:
                 for field in fields
                 if getattr(primary, field) != getattr(shadow, field)
             ]
+            # Only the primary entry reaches the worker. Preserve investment
+            # clues in the verifier's merchant, account or note as a hold.
+            if suspicious(shadow):
+                conflicts.append("investment_check")
             if shadow.needs_review:
                 conflicts.append("shadow_requires_review")
         except Exception:
